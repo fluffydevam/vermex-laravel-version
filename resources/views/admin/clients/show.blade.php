@@ -25,7 +25,7 @@
             @endcan
             @if ($client->status !== ClientStatus::Archived)
                 @can('archive', $client)
-                    <form action="{{ route('admin.clients.archive', $client) }}" method="POST" onsubmit="return confirm('Archive this client?')">
+                    <form action="{{ route('admin.clients.archive', $client) }}" method="POST" onsubmit="return confirm('Archive this client? It will move to the Archived tab and can be restored.')">
                         @csrf
                         @method('DELETE')
                         <x-ui.button variant="danger" type="submit">Archive</x-ui.button>

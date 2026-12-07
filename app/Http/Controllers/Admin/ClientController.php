@@ -80,18 +80,7 @@ class ClientController extends Controller
     {
         Gate::authorize('archive', $client);
 
-        $contracts = $client->contracts()->get();
-
-        if ($contracts->isEmpty()) {
-            $name = $client->client_name;
-            $client->delete();
-
-            return redirect()
-                ->route('admin.clients', ['tab' => 'clients'])
-                ->with('success', "Client '{$name}' deleted (no associated contracts).");
-        }
-
-        $balance = (float) $contracts->sum(
+        $balance = (float) $client->contracts()->get()->sum(
             fn (Contract $contract) => max(0.0, (float) $contract->contract_value - (float) $contract->paid_amount)
         );
 
@@ -105,8 +94,8 @@ class ClientController extends Controller
         $client->update(['status' => ClientStatus::Archived]);
 
         return redirect()
-            ->route('admin.clients', ['tab' => 'clients'])
-            ->with('success', "Client '{$client->client_name}' archived.");
+            ->route('admin.clients', ['tab' => 'archived'])
+            ->with('success', "Client '{$client->client_name}' archived. You can restore it from the Archived tab.");
     }
 
     public function restore(Client $client)

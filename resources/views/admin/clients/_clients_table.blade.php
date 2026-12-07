@@ -43,7 +43,7 @@
                                     <x-ui.button variant="ghost" size="sm" :href="route('admin.clients.edit', $client)">Edit</x-ui.button>
                                 @endcan
                                 @can('archive', $client)
-                                    <form action="{{ route('admin.clients.archive', $client) }}" method="POST" onsubmit="return confirm('Archive this client?')">
+                                    <form action="{{ route('admin.clients.archive', $client) }}" method="POST" onsubmit="return confirm('Archive this client? It will move to the Archived tab and can be restored.')">
                                         @csrf
                                         @method('DELETE')
                                         <x-ui.button variant="danger" size="sm" type="submit">Archive</x-ui.button>

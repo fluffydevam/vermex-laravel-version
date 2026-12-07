@@ -52,8 +52,8 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        // Update last login
-        $user->update(['last_login_at' => now()]);
+        // Update last login (bypass mass-assignment: this is system-managed)
+        $user->forceFill(['last_login_at' => now()])->save();
 
         $home = route($user->dashboardRoute());
         $intended = $request->session()->pull('url.intended');

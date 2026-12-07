@@ -49,6 +49,7 @@
 - `update_inspection.php`: writes nonexistent `stock_quantity`, `inventory_logs.inventory_id`, `reference_id` → fixed schema
 - `update_job_order.php`: writes nonexistent `job_orders.status`, `technician_notes` → fixed schema
 - `deleteClient.php`: no auth → policy-protected
+- Client archive silently deleted clients with no contracts → now archived and restorable
 - Runtime `ALTER TABLE`/`CREATE DATABASE` in `config/db.php` → removed (migrations only)
 - Stored `final_balance` + `final_balance_notes` drift → computed balance
 - Technician stored as free-text name + `LIKE` matching → FK to `users`
@@ -167,7 +168,7 @@ financial views (no operations sections or dispatch/inspection data).
 - Role matrix: each role sees only authorized screens
 - Imported totals match legacy (row counts, collections, contract value, stock)
 - No negative stock; material deduction/restore in transactions
-- Archive rule: no contracts → delete; unpaid balance → block; paid → archive
+- Archive rule: unpaid balance → block; otherwise mark Archived (restorable, including clients with no contracts)
 - Disable-account middleware kills session on every request
 - Prevent self-disable and removing last active admin
 - Responsive at 360/768/1280 px; keyboard-accessible modals/forms
@@ -180,7 +181,7 @@ financial views (no operations sections or dispatch/inspection data).
 
 | Check | Result |
 |---|---|
-| `php artisan test` | **80 passed, 390 assertions** (isolated `vermex_laravel_test`) |
+| `php artisan test` | **81 passed, 398 assertions** (isolated `vermex_laravel_test`) |
 | `npm run css:build` | `public/css/app.css` ≈ 105 KB, Tailwind 4 CLI |
 | `php artisan route:cache` | Succeeds (all routes controller-backed) |
 | Authenticated smoke crawl | 36 pages (incl. billing accounts list/detail) return HTTP 200 with imported data, no runtime errors |
@@ -194,7 +195,7 @@ financial views (no operations sections or dispatch/inspection data).
 
 | Suite | Focus |
 |---|---|
-| `AuthenticationTest` | username/email login, inactive accounts, CSRF-protected logout |
+| `AuthenticationTest` | username/email login, inactive accounts, last-login stamping, CSRF-protected logout |
 | `RoleAccessTest` | role matrix, disabled-session middleware, oversight dashboards |
 | `ClientManagementTest` | CRUD, archive rules, unpaid-balance blocking, restore |
 | `BillingAccountTest` | billing read-only accounts list/detail, hidden write actions, admin oversight |

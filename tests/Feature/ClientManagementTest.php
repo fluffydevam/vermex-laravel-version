@@ -163,14 +163,14 @@ class ClientManagementTest extends TestCase
 
         $response = $this->actingAs($admin)->delete('/admin/clients/' . $client->id);
 
-        $response->assertRedirect('/admin/clients?tab=clients');
+        $response->assertRedirect('/admin/clients?tab=archived');
         $this->assertDatabaseHas('clients', [
             'id' => $client->id,
             'status' => ClientStatus::Archived->value,
         ]);
     }
 
-    public function test_client_without_contracts_is_deleted_on_archive(): void
+    public function test_client_without_contracts_is_archived_on_archive(): void
     {
         $this->seed();
         $admin = User::where('username', 'admin')->first();
@@ -189,9 +189,20 @@ class ClientManagementTest extends TestCase
 
         $this->actingAs($admin)
             ->delete('/admin/clients/' . $client->id)
-            ->assertRedirect('/admin/clients?tab=clients');
+            ->assertRedirect('/admin/clients?tab=archived');
 
-        $this->assertDatabaseMissing('clients', ['id' => $client->id]);
+        $this->assertDatabaseHas('clients', [
+            'id' => $client->id,
+            'status' => ClientStatus::Archived->value,
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get('/admin/clients?tab=archived')
+            ->assertOk()
+            ->assertSee('No Contract Client')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/Archived<\/p>\s*<p[^>]*>\s*1\s*<\/p>/', $html);
     }
 
     public function test_clients_list_shows_view_and_edit_actions(): void

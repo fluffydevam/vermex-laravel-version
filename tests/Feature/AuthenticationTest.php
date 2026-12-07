@@ -46,6 +46,22 @@ class AuthenticationTest extends TestCase
         $this->assertTrue(auth()->user()->isAdmin());
     }
 
+    public function test_login_records_last_login_timestamp(): void
+    {
+        $this->seed();
+        $admin = User::where('username', 'admin')->first();
+        $this->assertNull($admin->last_login_at);
+
+        $this->post('/login', [
+            'username' => 'admin',
+            'password' => 'Admin123!',
+        ])->assertRedirect('/admin/dashboard');
+
+        $admin->refresh();
+        $this->assertNotNull($admin->last_login_at);
+        $this->assertTrue($admin->last_login_at->isToday());
+    }
+
     public function test_users_can_authenticate_using_email(): void
     {
         $this->seed();
