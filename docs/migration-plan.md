@@ -22,6 +22,7 @@
 - [x] Phase 10 — Tests, docs, cutover (ready for go-live)
 - [x] UI polish — dark mode, password reveal, client View/Cancel actions
 - [x] Billing split — dedicated read-only `/billing/accounts` for Billing Officer; `/admin/clients*` Admin-only
+- [x] Deployment packaging — Docker image, Render blueprint, and TiDB guide (`docs/deployment-render.md`)
 
 ---
 
@@ -190,6 +191,8 @@ financial views (no operations sections or dispatch/inspection data).
 | Balance spot checks | #1 ₱20k paid / ₱0 due · #2 ₱0 / ₱25k · #3 ₱5k / ₱5k · #4 ₱10k / ₱10k |
 | Print/PDF | `window.print()` + `downloadPdf()` on admin inspection show and both report views; html2pdf bundle vendored locally (no CDN) |
 | Billing read-only accounts | Billing Officer sees `/billing/accounts` + detail (no Add/Edit/Archive/contract writes) and gets 403 on `/admin/clients*`; Admin keeps all controls and may open `/billing/accounts` |
+
+Deployment: see [`docs/deployment-render.md`](deployment-render.md) for the Render + TiDB walkthrough.
 
 ### Test coverage by domain
 
