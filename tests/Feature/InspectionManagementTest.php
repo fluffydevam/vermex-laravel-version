@@ -143,6 +143,37 @@ class InspectionManagementTest extends TestCase
         $this->assertSame(0, SiteInspection::count());
     }
 
+    public function test_new_inspection_page_wires_client_scoped_contract_options(): void
+    {
+        $admin = $this->user(UserRole::Admin, 'admin');
+        $client = $this->client('Scoped Client');
+        $other = $this->client('Other Scoped Client');
+
+        Contract::create([
+            'client_id' => $client->id,
+            'contract_name' => 'Client Contract',
+            'contract_status' => 'active',
+            'contract_value' => 1000,
+        ]);
+
+        Contract::create([
+            'client_id' => $other->id,
+            'contract_name' => 'Other Client Contract',
+            'contract_status' => 'active',
+            'contract_value' => 1500,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get('/admin/inspections/create')
+            ->assertOk()
+            ->assertSee('x-ref="contractSelect"', false)
+            ->assertSee('x-ref="clientSelect"', false)
+            ->assertSee('syncContracts', false);
+
+        $response->assertSee('Client Contract');
+        $response->assertSee('Other Client Contract');
+    }
+
     public function test_field_technician_can_update_own_inspection(): void
     {
         $technician = $this->user(UserRole::FieldTechnician, 'tech');

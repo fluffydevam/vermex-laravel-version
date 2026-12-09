@@ -8,11 +8,22 @@
     $findings = $inspection->findings_json ?? [];
     $clientOptions = $clients->mapWithKeys(fn ($client) => [$client->id => $client->client_name])->all();
     $contractOptions = ['' => 'No contract'];
+    $contractsByClient = [];
+
     foreach ($clients as $client) {
+        $contractsByClient[(string) $client->id] = [];
+
         foreach ($client->contracts as $contract) {
             $contractOptions[$contract->id] = "{$client->client_name} — {$contract->contract_name}";
+            $contractsByClient[(string) $client->id][] = [
+                'id' => (string) $contract->id,
+                'name' => $contract->contract_name,
+            ];
         }
     }
+
+    $selectedClientId = (string) old('client_id', $inspection->client_id ?? '');
+    $selectedContractId = (string) old('contract_id', $inspection->contract_id ?? '');
     $technicianOptions = ['' => 'Unassigned'] + $technicians->mapWithKeys(fn ($tech) => [$tech->id => $tech->full_name])->all();
 @endphp
 
@@ -31,9 +42,64 @@
                     <div><dt class="text-ink-muted">Contract</dt><dd class="text-ink">{{ $inspection->contract?->contract_name ?? '—' }}</dd></div>
                 </dl>
             @else
-                <x-ui.select label="Client" name="client_id" :value="$inspection->client_id ?? null" required :placeholder="null" :options="$clientOptions" />
-                <x-ui.select label="Contract" name="contract_id" :value="$inspection->contract_id ?? null" :options="$contractOptions" />
-                <x-ui.select label="Technician" name="technician_id" :value="$inspection->technician_id ?? null" :options="$technicianOptions" />
+                <div
+                    class="space-y-5"
+                    x-data="{
+                        clientId: @js($selectedClientId),
+                        contractId: @js($selectedContractId),
+                        contracts: @js($contractsByClient),
+                        init() {
+                            this.$nextTick(() => {
+                                if (!this.clientId && this.$refs.clientSelect) {
+                                    this.clientId = this.$refs.clientSelect.value;
+                                }
+                                this.syncContracts();
+                            });
+                        },
+                        syncContracts() {
+                            const select = this.$refs.contractSelect;
+                            if (!select) return;
+
+                            const available = this.contracts[this.clientId] || [];
+                            select.innerHTML = '';
+
+                            const none = document.createElement('option');
+                            none.value = '';
+                            none.textContent = 'No contract';
+                            select.appendChild(none);
+
+                            available.forEach((contract) => {
+                                const option = document.createElement('option');
+                                option.value = contract.id;
+                                option.textContent = contract.name;
+                                select.appendChild(option);
+                            });
+
+                            select.value = available.some((contract) => contract.id === this.contractId)
+                                ? this.contractId
+                                : '';
+                        },
+                    }"
+                >
+                    <x-ui.select
+                        label="Client"
+                        name="client_id"
+                        :value="$selectedClientId"
+                        required
+                        :placeholder="null"
+                        :options="$clientOptions"
+                        x-ref="clientSelect"
+                        x-on:change="clientId = $event.target.value; contractId = ''; syncContracts()"
+                    />
+                    <x-ui.select
+                        label="Contract"
+                        name="contract_id"
+                        :value="$selectedContractId"
+                        :options="$contractOptions"
+                        x-ref="contractSelect"
+                    />
+                    <x-ui.select label="Technician" name="technician_id" :value="$inspection->technician_id ?? null" :options="$technicianOptions" />
+                </div>
             @endif
         </div>
 
