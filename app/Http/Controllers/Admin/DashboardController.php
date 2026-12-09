@@ -14,13 +14,20 @@ use App\Models\JobOrder;
 use App\Models\Payment;
 use App\Models\SiteInspection;
 use App\Models\User;
+use App\Services\ContractStatusService;
 use Illuminate\Support\Facades\Gate;
 
 class DashboardController extends Controller
 {
+    public function __construct(private readonly ContractStatusService $statuses)
+    {
+    }
+
     public function __invoke()
     {
         Gate::authorize('view-any-client');
+
+        $this->statuses->syncAll();
 
         $monthStart = now()->startOfMonth();
 

@@ -63,6 +63,7 @@ Route::middleware(['auth', 'active', 'role:Admin'])->group(function () {
         Route::put('/clients/{client}/restore', [ClientController::class, 'restore'])->name('clients.restore');
 
         Route::post('/contracts', [ContractController::class, 'store'])->name('contracts.store');
+        Route::get('/contracts/{contract}/edit', [ContractController::class, 'edit'])->name('contracts.edit');
         Route::put('/contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
         Route::delete('/contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
         Route::put('/contracts/{contract}/archive', [ContractController::class, 'archive'])->name('contracts.archive');

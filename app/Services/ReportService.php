@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\DB;
 
 class ReportService
 {
+    public function __construct(private readonly ContractStatusService $statuses)
+    {
+    }
+
     /**
      * @return array{filter: string, start_date: string, end_date: string}
      */
@@ -65,6 +69,8 @@ class ReportService
     public function financial(array $filters): array
     {
         [$from, $to, $label] = $this->range($filters);
+
+        $this->statuses->syncAll();
 
         $payments = Payment::query()->whereBetween('payment_date', [$from, $to]);
 

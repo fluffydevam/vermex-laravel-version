@@ -7,18 +7,25 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreContractRequest;
 use App\Http\Requests\UpdateContractRequest;
 use App\Models\Contract;
+use App\Services\ContractStatusService;
 use Illuminate\Support\Facades\Gate;
 
 class ContractController extends Controller
 {
+    public function __construct(private readonly ContractStatusService $statuses)
+    {
+    }
+
     public function store(StoreContractRequest $request)
     {
         Gate::authorize('create', Contract::class);
 
         $validated = $request->validated();
 
-        $hasDates = filled($validated['contract_start_date'] ?? null) && filled($validated['contract_end_date'] ?? null);
-        $validated['contract_status'] = $hasDates ? ContractStatus::Active : ContractStatus::ToBeContracted;
+        $validated['contract_status'] = $this->statuses->statusForDates(
+            $validated['contract_start_date'] ?? null,
+            $validated['contract_end_date'] ?? null,
+        );
 
         $contract = Contract::create($validated);
 
@@ -27,11 +34,28 @@ class ContractController extends Controller
             ->with('success', "Contract '{$contract->contract_name}' created.");
     }
 
+    public function edit(Contract $contract)
+    {
+        Gate::authorize('update', $contract);
+
+        $contract->load('client');
+
+        return view('admin.contracts.edit', ['contract' => $contract]);
+    }
+
     public function update(UpdateContractRequest $request, Contract $contract)
     {
         Gate::authorize('update', $contract);
 
-        $contract->update($request->validated());
+        $validated = $request->validated();
+
+        $validated['contract_status'] = $this->statuses->statusForDates(
+            $validated['contract_start_date'] ?? null,
+            $validated['contract_end_date'] ?? null,
+            $contract->contract_status,
+        );
+
+        $contract->update($validated);
 
         return redirect()
             ->route('admin.clients.show', $contract->client_id)
@@ -64,7 +88,12 @@ class ContractController extends Controller
     {
         Gate::authorize('restore', $contract);
 
-        $contract->update(['contract_status' => ContractStatus::ToBeContracted]);
+        $contract->update([
+            'contract_status' => $this->statuses->statusForDates(
+                $contract->contract_start_date,
+                $contract->contract_end_date,
+            ),
+        ]);
 
         return back()->with('success', "Contract '{$contract->contract_name}' restored.");
     }

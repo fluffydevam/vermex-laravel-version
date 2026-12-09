@@ -8,13 +8,20 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\Payment;
+use App\Services\ContractStatusService;
 use Illuminate\Support\Facades\Gate;
 
 class DashboardController extends Controller
 {
+    public function __construct(private readonly ContractStatusService $statuses)
+    {
+    }
+
     public function __invoke()
     {
         Gate::authorize('view-any-payment');
+
+        $this->statuses->syncAll();
 
         $monthStart = now()->startOfMonth();
         $monthEnd = now()->endOfMonth();

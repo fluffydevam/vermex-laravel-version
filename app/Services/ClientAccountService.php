@@ -10,6 +10,10 @@ use Illuminate\Http\Request;
 
 class ClientAccountService
 {
+    public function __construct(private readonly ContractStatusService $statuses)
+    {
+    }
+
     /**
      * Build the shared client accounts index payload used by admin and billing.
      *
@@ -30,6 +34,8 @@ class ClientAccountService
         $contracts = null;
 
         if ($tab === 'contracts') {
+            $this->statuses->syncAll();
+
             $contracts = Contract::query()
                 ->with('client')
                 ->withSum('payments', 'amount_paid')
@@ -95,6 +101,8 @@ class ClientAccountService
         $client->load([
             'contracts' => fn ($q) => $q->withSum('payments', 'amount_paid')->orderByDesc('created_at'),
         ]);
+
+        $client->contracts->each(fn (Contract $contract) => $this->statuses->sync($contract));
 
         $payments = $client->payments()
             ->with('contract')

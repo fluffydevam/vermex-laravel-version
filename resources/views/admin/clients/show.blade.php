@@ -88,6 +88,9 @@
                                 <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Status</th>
                                 <th class="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Value</th>
                                 <th class="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Balance</th>
+                                @can('update', App\Models\Contract::class)
+                                    <th class="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Actions</th>
+                                @endcan
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">
@@ -111,10 +114,15 @@
                                     <td class="px-4 py-3 text-right font-mono text-[11px] {{ $contract->final_balance > 0 ? 'text-danger' : 'text-ink-muted' }}">
                                         ₱{{ number_format($contract->final_balance, 2) }}
                                     </td>
+                                    @can('update', $contract)
+                                        <td class="px-4 py-3 text-right">
+                                            <x-ui.button variant="ghost" size="sm" :href="route('admin.contracts.edit', $contract)">Edit</x-ui.button>
+                                        </td>
+                                    @endcan
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="px-4 py-2">
+                                    <td colspan="{{ auth()->user()->can('update', App\Models\Contract::class) ? 6 : 5 }}" class="px-4 py-2">
                                         <x-ui.empty-state title="No contracts yet" :message="auth()->user()->can('create', App\Models\Contract::class) ? 'Add the first contract using the form below.' : 'No contracts have been created for this client.'" />
                                     </td>
                                 </tr>
@@ -136,12 +144,8 @@
                             <x-ui.input label="Start date" name="contract_start_date" type="date" />
                             <x-ui.input label="End date" name="contract_end_date" type="date" />
                             <x-ui.input label="Contract value (₱)" name="contract_value" type="number" step="0.01" min="0" required />
-                            <x-ui.select label="Status" name="contract_status" :options="[
-                                'to_be_contracted' => 'To be contracted',
-                                'active' => 'Active',
-                                'expiring_soon' => 'Expiring soon',
-                            ]" :placeholder="null" />
-                            <div class="sm:col-span-2">
+                            <div class="sm:col-span-2 space-y-3">
+                                <p class="text-xs text-ink-muted">Status is set automatically from the start and end dates.</p>
                                 <x-ui.button variant="primary" type="submit">Create contract</x-ui.button>
                             </div>
                         </form>

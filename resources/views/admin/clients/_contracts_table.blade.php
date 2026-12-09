@@ -11,7 +11,7 @@
                     <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Status</th>
                     <th class="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Value</th>
                     <th class="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Balance</th>
-                    @can('create', App\Models\Contract::class)
+                    @can('update', App\Models\Contract::class)
                         <th class="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Actions</th>
                     @endcan
                 </tr>
@@ -48,9 +48,10 @@
                         <td class="px-4 py-3 text-right font-mono text-[11px] {{ $contract->final_balance > 0 ? 'text-danger' : 'text-ink-muted' }}">
                             ₱{{ number_format($contract->final_balance, 2) }}
                         </td>
-                        @can('create', App\Models\Contract::class)
+                        @can('update', $contract)
                             <td class="px-4 py-3">
                                 <div class="flex justify-end gap-2">
+                                    <x-ui.button variant="ghost" size="sm" :href="route('admin.contracts.edit', $contract)">Edit</x-ui.button>
                                     @if ($contract->contract_status !== ContractStatus::Archived)
                                         <form action="{{ route('admin.contracts.archive', $contract) }}" method="POST" onsubmit="return confirm('Archive this contract?')">
                                             @csrf
@@ -70,7 +71,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ auth()->user()->can('create', App\Models\Contract::class) ? 7 : 6 }}" class="px-4 py-2">
+                        <td colspan="{{ auth()->user()->can('update', App\Models\Contract::class) ? 7 : 6 }}" class="px-4 py-2">
                             <x-ui.empty-state title="No contracts found" message="Create a contract from a client's detail page." />
                         </td>
                     </tr>

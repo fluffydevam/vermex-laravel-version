@@ -15,7 +15,7 @@ class UpdateContractRequest extends FormRequest
     {
         return [
             'contract_name' => 'required|string|max:150',
-            'contract_status' => 'required|in:to_be_contracted,active,expiring_soon,expired,cancelled,archived',
+            'contract_status' => 'nullable|in:to_be_contracted,active,expiring_soon,expired,cancelled,archived',
             'contract_start_date' => 'nullable|date',
             'contract_end_date' => 'nullable|date|after_or_equal:contract_start_date',
             'contract_value' => 'required|numeric|min:0',
