@@ -32,7 +32,7 @@ services:
       - key: DB_PASSWORD
         sync: false
       - key: MYSQL_ATTR_SSL_CA
-        value: /etc/secrets/tidb-ca.pem
+        value: /etc/ssl/certs/ca-certificates.crt
       - key: SESSION_DRIVER
         value: cookie
       - key: CACHE_STORE

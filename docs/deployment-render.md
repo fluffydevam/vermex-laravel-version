@@ -18,8 +18,10 @@ TiDB Cloud provides the MySQL-compatible database.
    - host (e.g. `gateway01.ap-southeast-1.prod.aws.tidbcloud.com`)
    - port **4000**
    - username / password
-4. Download the **CA certificate** from the cluster's *Connect* dialog. You will
-   upload it to Render as a Secret File named `tidb-ca.pem`.
+4. TLS is required. No CA upload is needed on Render: the Docker image already
+   ships Debian's CA bundle at `/etc/ssl/certs/ca-certificates.crt`, and TiDB's
+   Let's Encrypt certificate chains to it. For the local import only, download
+   `isrgrootx1.pem` and point `MYSQL_ATTR_SSL_CA` at it.
 
 Use Serverless rather than Dedicated: Render's outbound IPs are dynamic, so
 Dedicated clusters with IP allowlists are awkward.
@@ -76,11 +78,11 @@ Copy the `base64:...` output into Render's `APP_KEY` variable.
    - `APP_KEY`
    - `APP_URL` (`https://<service-name>.onrender.com`)
    - `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
-5. Add the TiDB CA as a **Secret File**:
-   - Filename: `tidb-ca.pem`
-   - Contents: the downloaded TiDB CA certificate
-   - It is mounted at `/etc/secrets/tidb-ca.pem`, matching `MYSQL_ATTR_SSL_CA`.
-6. Deploy. The health check is `GET /up`.
+5. Deploy. The health check is `GET /up`.
+
+> Do **not** use a Render Secret File for the TiDB CA. Render mounts Docker
+> secret files root-readable, while Apache runs as `www-data`, so PDO cannot
+> read them. The system CA bundle avoids that failure mode.
 
 The first request after a deploy compiles Blade views, so it is slower than
 subsequent requests.
@@ -98,7 +100,7 @@ subsequent requests.
 | `DB_CONNECTION` | `mysql` | TiDB speaks MySQL |
 | `DB_HOST` / `DB_PORT` | TiDB host / `4000` | |
 | `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | TiDB credentials | |
-| `MYSQL_ATTR_SSL_CA` | `/etc/secrets/tidb-ca.pem` | Secret File |
+| `MYSQL_ATTR_SSL_CA` | `/etc/ssl/certs/ca-certificates.crt` | Debian system CA bundle |
 | `SESSION_DRIVER` | `cookie` | No `sessions` table migration exists; cookie survives restarts |
 | `CACHE_STORE` | `database` | `cache` tables exist |
 | `QUEUE_CONNECTION` | `sync` | No worker is run |
@@ -118,7 +120,8 @@ subsequent requests.
 |---|---|
 | 500 after deploy | Render logs (`stderr`); usually a missing env var or unwritable `storage/` |
 | CSS/JS missing | Apache document root is `/var/www/html/public`; `.htaccess` override enabled |
-| `SQLSTATE[HY000] [3159]` / TLS errors | `MYSQL_ATTR_SSL_CA` path and the Secret File |
+| `SQLSTATE[HY000] [3159]` / TLS errors | `MYSQL_ATTR_SSL_CA` must be `/etc/ssl/certs/ca-certificates.crt` |
+| `[1105] Access denied` on Render | TiDB firewall rule; Render egress IPs are dynamic, so allow `0.0.0.0/0` |
 | `Connection refused` | TiDB host/port `4000`, cluster is running |
 | Random logouts | `SESSION_SECURE_COOKIE`/`TRUSTED_PROXIES`; cookie sessions need HTTPS |
 | Contract delete leaves payments | TiDB may not enforce foreign-key cascades; avoid demoing contract deletion or delete payments explicitly |
