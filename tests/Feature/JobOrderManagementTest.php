@@ -256,4 +256,58 @@ class JobOrderManagementTest extends TestCase
 
         $this->assertSame('10.00', $item->fresh()->quantity_in_stock);
     }
+
+    public function test_technician_can_record_area_findings(): void
+    {
+        $technician = $this->user(UserRole::FieldTechnician, 'tech');
+        $job = $this->job($technician, ['route_status' => 'Completed']);
+
+        $this->actingAs($technician)
+            ->post("/field/job-orders/{$job->id}/findings", [
+                'findings' => [
+                    ['area' => 'Kitchen', 'action_taken' => 'Gel bait applied'],
+                    ['area' => 'Perimeter', 'action_taken' => 'Residual spraying'],
+                    ['area' => '', 'action_taken' => ''],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame([
+            ['area' => 'Kitchen', 'action_taken' => 'Gel bait applied'],
+            ['area' => 'Perimeter', 'action_taken' => 'Residual spraying'],
+        ], $job->fresh()->area_findings);
+    }
+
+    public function test_technician_cannot_record_area_findings_on_another_technicians_job(): void
+    {
+        $technician = $this->user(UserRole::FieldTechnician, 'tech');
+        $other = $this->user(UserRole::FieldTechnician, 'othertech');
+        $job = $this->job($other);
+
+        $this->actingAs($technician)
+            ->post("/field/job-orders/{$job->id}/findings", [
+                'findings' => [['area' => 'Kitchen', 'action_taken' => 'Gel bait applied']],
+            ])
+            ->assertForbidden();
+
+        $this->assertNull($job->fresh()->area_findings);
+    }
+
+    public function test_field_job_order_page_shows_the_area_findings_form(): void
+    {
+        $technician = $this->user(UserRole::FieldTechnician, 'tech');
+        $job = $this->job($technician, [
+            'area_findings' => [
+                ['area' => 'Kitchen', 'action_taken' => 'Gel bait applied'],
+            ],
+        ]);
+
+        $this->actingAs($technician)
+            ->get("/field/job-orders/{$job->id}")
+            ->assertOk()
+            ->assertSee('Area findings')
+            ->assertSee('Save findings')
+            ->assertSee('Gel bait applied');
+    }
 }

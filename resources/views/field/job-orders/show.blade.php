@@ -2,7 +2,29 @@
 
 @section('title', 'Job Order #' . str_pad((string) $job->id, 4, '0', STR_PAD_LEFT))
 
-@php use App\Enums\JobOrderStatus; @endphp
+@php
+    use App\Enums\JobOrderStatus;
+
+    $savedFindings = old('findings', $job->area_findings ?? []);
+    $areaFindings = [];
+
+    if (is_array($savedFindings)) {
+        foreach ($savedFindings as $finding) {
+            if (! is_array($finding)) {
+                continue;
+            }
+
+            $areaFindings[] = [
+                'area' => $finding['area'] ?? '',
+                'action_taken' => $finding['action_taken'] ?? ($finding['action'] ?? ''),
+            ];
+        }
+    }
+
+    if ($areaFindings === []) {
+        $areaFindings[] = ['area' => '', 'action_taken' => ''];
+    }
+@endphp
 
 @section('content')
     <div class="mb-8 flex flex-col gap-6 border-b border-border pb-6 lg:flex-row lg:items-start lg:justify-between">
@@ -107,21 +129,56 @@
             </x-ui.card>
 
             <x-ui.card>
-                <h2 class="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">Area findings</h2>
-                @if (! empty($job->area_findings))
-                    <ul class="space-y-2 text-xs text-ink">
-                        @foreach ($job->area_findings as $finding)
-                            <li class="rounded-sm border border-border bg-surface-muted px-3 py-2">
-                                <span class="font-medium">{{ $finding['area'] ?? 'Area' }}</span>
-                                @if (! empty($finding['action']))
-                                    <span class="text-ink-muted"> — {{ $finding['action'] }}</span>
-                                @endif
-                            </li>
-                        @endforeach
-                    </ul>
-                @else
-                    <p class="text-xs text-ink-muted">No findings recorded.</p>
-                @endif
+                <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Area findings</h2>
+                    <p class="text-[11px] text-ink-muted">Record each area treated and the action taken.</p>
+                </div>
+
+                <form
+                    method="POST"
+                    action="{{ route('field.job-orders.findings', $job) }}"
+                    class="space-y-3"
+                    x-data='{ findings: @json($areaFindings) }'
+                >
+                    @csrf
+
+                    <div class="hidden gap-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted sm:grid sm:grid-cols-[1fr_1fr_auto]">
+                        <span>Area / target location</span>
+                        <span>Action taken</span>
+                        <span class="w-14"></span>
+                    </div>
+
+                    <template x-for="(finding, index) in findings" :key="index">
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                            <input
+                                type="text"
+                                x-bind:name="'findings[' + index + '][area]'"
+                                x-model="finding.area"
+                                placeholder="e.g. Kitchen / perimeter"
+                                class="block w-full rounded-sm border border-border bg-surface px-2 py-1.5 text-xs text-ink placeholder-ink-muted/60 focus:border-brand-600 focus:ring-brand-600/20"
+                            >
+                            <input
+                                type="text"
+                                x-bind:name="'findings[' + index + '][action_taken]'"
+                                x-model="finding.action_taken"
+                                placeholder="e.g. Residual spraying applied"
+                                class="block w-full rounded-sm border border-border bg-surface px-2 py-1.5 text-xs text-ink placeholder-ink-muted/60 focus:border-brand-600 focus:ring-brand-600/20"
+                            >
+                            <button type="button" @click="findings.splice(index, 1)" class="px-2 text-xs font-medium text-danger hover:text-danger/80">Remove</button>
+                        </div>
+                    </template>
+
+                    <p x-show="findings.length === 0" class="rounded-sm border border-dashed border-border px-4 py-6 text-center text-xs text-ink-muted">
+                        No rows yet. Add an area to record a finding.
+                    </p>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                        <button type="button" @click="findings.push({ area: '', action_taken: '' })" class="text-xs font-medium text-link hover:text-link-hover">
+                            + Add area row
+                        </button>
+                        <x-ui.button variant="primary" type="submit">Save findings</x-ui.button>
+                    </div>
+                </form>
             </x-ui.card>
         </div>
 

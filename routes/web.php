@@ -143,6 +143,7 @@ Route::middleware(['auth', 'active', 'role:Admin,Field Technician'])->group(func
         Route::get('/job-orders/{job_order}', [FieldJobOrderController::class, 'show'])->name('job-orders.show');
         Route::post('/job-orders/{job_order}/status', [FieldJobOrderController::class, 'updateStatus'])->name('job-orders.status');
         Route::post('/job-orders/{job_order}/materials', [FieldJobOrderController::class, 'logMaterials'])->name('job-orders.materials');
+        Route::post('/job-orders/{job_order}/findings', [FieldJobOrderController::class, 'updateFindings'])->name('job-orders.findings');
 
         Route::get('/inspections', [FieldInspectionController::class, 'index'])->name('inspections');
         Route::get('/inspections/{inspection}', [FieldInspectionController::class, 'show'])->name('inspections.show');

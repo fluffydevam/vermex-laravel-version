@@ -6,6 +6,7 @@ use App\Enums\JobOrderStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LogJobMaterialsRequest;
+use App\Http\Requests\SaveJobAreaFindingsRequest;
 use App\Http\Requests\UpdateJobStatusRequest;
 use App\Models\InventoryItem;
 use App\Models\JobOrder;
@@ -131,6 +132,26 @@ class JobOrderController extends Controller
         }
 
         return back()->with('success', "Recorded {$request->input('quantity_used')} {$item->unit} of {$item->item_name}.");
+    }
+
+    public function updateFindings(SaveJobAreaFindingsRequest $request, JobOrder $jobOrder)
+    {
+        Gate::authorize('update', $jobOrder);
+
+        $this->ensureOwned($jobOrder);
+
+        $findings = collect($request->input('findings', []))
+            ->map(fn ($finding) => [
+                'area' => trim((string) ($finding['area'] ?? '')),
+                'action_taken' => trim((string) ($finding['action_taken'] ?? '')),
+            ])
+            ->filter(fn ($finding) => $finding['area'] !== '' || $finding['action_taken'] !== '')
+            ->values()
+            ->all();
+
+        $jobOrder->update(['area_findings' => $findings ?: null]);
+
+        return back()->with('success', 'Area findings saved.');
     }
 
     /**
