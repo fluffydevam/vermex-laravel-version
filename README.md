@@ -97,7 +97,7 @@ and route middleware. Passwords are hashed with **bcrypt**.
 Disabled accounts are signed out and cannot log in. Use the **Logout** button at
 the bottom of the sidebar when finished. The logout action is POST-only.
 
-> **Default seeded administrator:** `admin` / `Admin123!`
+> **Default seeded administrator:** `admin` / `Admin***`
 > Change this password immediately after installation.
 
 ### 2. Common interface
