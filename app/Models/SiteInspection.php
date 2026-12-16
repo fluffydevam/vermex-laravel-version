@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\InspectionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SiteInspection extends Model
@@ -47,6 +46,7 @@ class SiteInspection extends Model
         'rat_bait_remarks',
         'glue_trap_qty',
         'glue_trap_remarks',
+        'devices_json',
         'vermex_representative',
         'client_representative',
         'conditions_json',
@@ -61,6 +61,7 @@ class SiteInspection extends Model
         'rat_cage_qty' => 'integer',
         'rat_bait_qty' => 'integer',
         'glue_trap_qty' => 'integer',
+        'devices_json' => 'array',
         'conditions_json' => 'array',
         'findings_json' => 'array',
         'pests_found' => 'boolean',

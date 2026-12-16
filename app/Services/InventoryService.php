@@ -6,6 +6,7 @@ use App\Exceptions\InsufficientStockException;
 use App\Models\InventoryItem;
 use App\Models\InventoryLog;
 use App\Models\JobOrder;
+use App\Models\SiteInspection;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -60,7 +61,7 @@ class InventoryService
 
             if ($quantity > (float) $locked->quantity_in_stock) {
                 throw new InsufficientStockException(
-                    "Not enough {$locked->item_name} in stock (" . number_format((float) $locked->quantity_in_stock, 2) . " {$locked->unit})."
+                    "Not enough {$locked->item_name} in stock (".number_format((float) $locked->quantity_in_stock, 2)." {$locked->unit})."
                 );
             }
 
@@ -85,6 +86,85 @@ class InventoryService
 
             return $locked;
         });
+    }
+
+    /**
+     * Reconcile the Device/Trap stock held against an inspection.
+     *
+     * Positive changes (newly installed devices) deduct stock; negative changes
+     * (devices removed during an edit) return stock. Must be called inside the
+     * transaction that saves the inspection so a stock failure rolls the save back.
+     *
+     * @param  array<int, array<string, mixed>>  $previous  Devices before the save.
+     * @param  array<int, array<string, mixed>>  $current  Devices after the save.
+     */
+    public function syncInspectionDevices(SiteInspection $inspection, array $previous, array $current, User $user): void
+    {
+        $previousQty = $this->deviceQuantities($previous);
+        $currentQty = $this->deviceQuantities($current);
+
+        $itemIds = array_unique(array_merge(array_keys($previousQty), array_keys($currentQty)));
+
+        foreach ($itemIds as $itemId) {
+            $delta = round(($currentQty[$itemId] ?? 0) - ($previousQty[$itemId] ?? 0), 2);
+
+            if ($itemId <= 0 || abs($delta) < 0.005) {
+                continue;
+            }
+
+            /** @var InventoryItem|null $item */
+            $item = InventoryItem::query()->lockForUpdate()->find($itemId);
+
+            if (! $item) {
+                continue;
+            }
+
+            $stock = (float) $item->quantity_in_stock;
+
+            if ($delta > 0 && $delta > $stock + 0.005) {
+                throw new InsufficientStockException(
+                    "Not enough {$item->item_name} in stock (".number_format($stock, 2)." {$item->unit})."
+                );
+            }
+
+            $item->update(['quantity_in_stock' => $stock - $delta]);
+
+            InventoryLog::create([
+                'inventory_item_id' => $item->id,
+                'performed_by' => $user->id,
+                'site_inspection_id' => $inspection->id,
+                'action_type' => $delta > 0 ? 'Inspection Deduction' : 'Inspection Restock',
+                'quantity_changed' => -$delta,
+                'remarks' => $delta > 0
+                    ? "Devices installed on inspection #{$inspection->id}"
+                    : "Devices removed from inspection #{$inspection->id}",
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $devices
+     * @return array<int, float>
+     */
+    private function deviceQuantities(array $devices): array
+    {
+        $quantities = [];
+
+        foreach ($devices as $device) {
+            if (! is_array($device)) {
+                continue;
+            }
+
+            $itemId = (int) ($device['inventory_item_id'] ?? 0);
+
+            if ($itemId <= 0) {
+                continue;
+            }
+
+            $quantities[$itemId] = round((float) ($device['quantity'] ?? 0), 2);
+        }
+
+        return $quantities;
     }
 
     /**
@@ -114,7 +194,7 @@ class InventoryService
     {
         if ($amount > $current) {
             throw new InsufficientStockException(
-                'Cannot deduct more than the current stock (' . number_format($current, 2) . ').'
+                'Cannot deduct more than the current stock ('.number_format($current, 2).').'
             );
         }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Concerns;
 use App\Http\Requests\StorePaymentRequest;
 use App\Models\Payment;
 use App\Services\PaymentService;
+use App\Support\XlsxWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -45,6 +46,55 @@ trait HandlesPayments
         ]);
     }
 
+    public function export(Request $request, PaymentService $payments)
+    {
+        Gate::authorize('view-any-payment');
+
+        $filters = $payments->filtersFrom($request);
+
+        $rows = [[
+            'Reference',
+            'Payment date',
+            'Client',
+            'Contract',
+            'Contract value (PHP)',
+            'Payment type',
+            'Method',
+            'Amount paid (PHP)',
+            'Remaining balance (PHP)',
+            'Reference no.',
+            'Remarks',
+            'Logged by',
+        ]];
+
+        foreach ($payments->exportRows($filters) as $payment) {
+            $contract = $payment->contract;
+
+            $rows[] = [
+                '#PAY-'.str_pad((string) $payment->id, 4, '0', STR_PAD_LEFT),
+                $payment->payment_date?->format('Y-m-d H:i') ?? '',
+                $contract?->client?->client_name ?? '',
+                $contract?->contract_name ?? 'General',
+                round((float) ($contract?->contract_value ?? 0), 2),
+                $payment->payment_type?->value ?? '',
+                $payment->payment_method?->value ?? '',
+                round((float) $payment->amount_paid, 2),
+                round((float) ($contract?->final_balance ?? 0), 2),
+                $payment->reference_number ?? '',
+                $payment->remarks ?? '',
+                $payment->user?->full_name ?? 'System',
+            ];
+        }
+
+        $filename = 'vermex-payments-'.now()->format('Ymd-His').'.xlsx';
+
+        return response(XlsxWriter::build($rows, 'Payments'), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'max-age=0, must-revalidate',
+        ]);
+    }
+
     public function store(StorePaymentRequest $request, PaymentService $payments)
     {
         Gate::authorize('create', Payment::class);
@@ -53,6 +103,6 @@ trait HandlesPayments
 
         return redirect()
             ->route($this->paymentRouteBase())
-            ->with('success', 'Payment of ₱' . number_format((float) $payment->amount_paid, 2) . ' recorded.');
+            ->with('success', 'Payment of ₱'.number_format((float) $payment->amount_paid, 2).' recorded.');
     }
 }

@@ -80,6 +80,7 @@ Route::middleware(['auth', 'active', 'role:Admin,Billing Officer'])->group(funct
     Route::prefix('billing')->name('billing.')->group(function () {
         Route::get('/dashboard', BillingDashboardController::class)->name('dashboard');
         Route::get('/payments', [BillingPaymentController::class, 'index'])->name('payments');
+        Route::get('/payments/export', [BillingPaymentController::class, 'export'])->name('payments.export');
         Route::post('/payments', [BillingPaymentController::class, 'store'])->name('payments.store');
         Route::get('/reports', BillingReportController::class)->name('reports');
         Route::get('/accounts', [BillingAccountController::class, 'index'])->name('accounts');
@@ -117,6 +118,7 @@ Route::middleware(['auth', 'active', 'role:Admin'])->group(function () {
         Route::put('/inspections/{inspection}', [AdminInspectionController::class, 'update'])->name('inspections.update');
 
         Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments');
+        Route::get('/payments/export', [AdminPaymentController::class, 'export'])->name('payments.export');
         Route::post('/payments', [AdminPaymentController::class, 'store'])->name('payments.store');
 
         Route::get('/reports', AdminReportController::class)->name('reports');

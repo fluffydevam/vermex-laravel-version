@@ -3,21 +3,27 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\InspectionStatus;
+use App\Enums\InventoryCategory;
+use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreInspectionRequest;
 use App\Http\Requests\UpdateInspectionRequest;
 use App\Models\Client;
+use App\Models\InventoryItem;
 use App\Models\SiteInspection;
 use App\Models\User;
 use App\Services\InspectionService;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class InspectionController extends Controller
 {
-    public function __construct(private readonly InspectionService $inspections)
-    {
-    }
+    public function __construct(
+        private readonly InspectionService $inspections,
+        private readonly InventoryService $inventory,
+    ) {}
 
     public function index(Request $request)
     {
@@ -75,7 +81,24 @@ class InspectionController extends Controller
     {
         Gate::authorize('create', SiteInspection::class);
 
-        $inspection = SiteInspection::create($this->inspections->normalise($request->validated()));
+        $data = $this->inspections->normalise($request->validated());
+
+        try {
+            $inspection = DB::transaction(function () use ($data, $request) {
+                $inspection = SiteInspection::create($data);
+
+                $this->inventory->syncInspectionDevices(
+                    $inspection,
+                    [],
+                    $data['devices_json'] ?? [],
+                    $request->user(),
+                );
+
+                return $inspection;
+            });
+        } catch (InsufficientStockException $e) {
+            return back()->withErrors(['devices' => $e->getMessage()])->withInput();
+        }
 
         return redirect()
             ->route('admin.inspections.show', $inspection)
@@ -106,7 +129,23 @@ class InspectionController extends Controller
     {
         Gate::authorize('update', $inspection);
 
-        $inspection->update($this->inspections->normalise($request->validated()));
+        $data = $this->inspections->normalise($request->validated());
+        $previousDevices = $inspection->devices_json ?? [];
+
+        try {
+            DB::transaction(function () use ($inspection, $data, $previousDevices, $request) {
+                $inspection->update($data);
+
+                $this->inventory->syncInspectionDevices(
+                    $inspection,
+                    $previousDevices,
+                    $data['devices_json'] ?? [],
+                    $request->user(),
+                );
+            });
+        } catch (InsufficientStockException $e) {
+            return back()->withErrors(['devices' => $e->getMessage()])->withInput();
+        }
 
         return redirect()
             ->route('admin.inspections.show', $inspection)
@@ -127,6 +166,10 @@ class InspectionController extends Controller
                 ->orderBy('first_name')
                 ->get(),
             'conditionLabels' => SiteInspection::CONDITION_LABELS,
+            'deviceItems' => InventoryItem::query()
+                ->where('category', InventoryCategory::DeviceTrap->value)
+                ->orderBy('item_name')
+                ->get(),
         ];
     }
 }

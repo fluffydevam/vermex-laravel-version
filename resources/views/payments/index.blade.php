@@ -21,7 +21,10 @@
                 <h1 class="text-lg font-bold tracking-tight text-ink">Payments &amp; Billing</h1>
                 <p class="mt-1 text-xs text-ink-muted">Record collections and monitor live contract balances.</p>
             </div>
-            <x-ui.button variant="primary" type="button" @click="open = true">Record payment</x-ui.button>
+            <div class="flex flex-wrap gap-2">
+                <x-ui.button variant="ghost" :href="route($routeBase . '.export', request()->query())">Excel</x-ui.button>
+                <x-ui.button variant="primary" type="button" @click="open = true">Record payment</x-ui.button>
+            </div>
         </div>
 
         <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

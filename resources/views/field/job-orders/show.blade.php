@@ -5,6 +5,7 @@
 @php
     use App\Enums\JobOrderStatus;
 
+    $jobNumber = str_pad((string) $job->id, 4, '0', STR_PAD_LEFT);
     $savedFindings = old('findings', $job->area_findings ?? []);
     $areaFindings = [];
 
@@ -49,6 +50,7 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-2">
+            <x-ui.button variant="primary" type="button" onclick="downloadPdf('printable-job-order', 'vermex-job-order-{{ $jobNumber }}.pdf')">Download PDF</x-ui.button>
             <x-ui.button variant="ghost" :href="auth()->user()->isAdmin() ? route('admin.job-orders') : route('field.job-orders')">Back</x-ui.button>
             @if (auth()->user()->isAdmin())
                 <x-ui.button variant="ghost" :href="route('admin.job-orders.edit', $job)">Edit</x-ui.button>
@@ -218,4 +220,12 @@
             </x-ui.card>
         </div>
     </div>
+
+    <div aria-hidden="true" style="position: fixed; left: -10000px; top: 0; width: 794px;">
+        <div id="printable-job-order" class="theme-light">
+            @include('partials.job-order-pdf', ['job' => $job])
+        </div>
+    </div>
+
+    @include('partials.pdf')
 @endsection

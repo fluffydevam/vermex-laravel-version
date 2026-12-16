@@ -45,6 +45,17 @@ class PaymentService
     }
 
     /**
+     * All payments matching the filters, newest first, for exports.
+     */
+    public function exportRows(array $filters): Collection
+    {
+        return $this->applyFilters($this->baseQuery(), $filters)
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
      * @return array{collected: float, transactions: int, portfolio: float, outstanding: float}
      */
     public function metrics(array $filters): array
@@ -105,7 +116,7 @@ class PaymentService
 
             if ($amount > $outstanding + 0.005) {
                 throw ValidationException::withMessages([
-                    'amount_paid' => 'The amount exceeds the outstanding balance of ₱' . number_format($outstanding, 2) . '.',
+                    'amount_paid' => 'The amount exceeds the outstanding balance of ₱'.number_format($outstanding, 2).'.',
                 ]);
             }
 

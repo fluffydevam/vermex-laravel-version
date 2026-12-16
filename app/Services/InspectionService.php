@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Enums\InspectionStatus;
+use App\Enums\InventoryCategory;
 use App\Models\Client;
 use App\Models\Contract;
+use App\Models\InventoryItem;
 use App\Models\SiteInspection;
 use Illuminate\Validation\ValidationException;
 
@@ -52,6 +54,39 @@ class InspectionService
             }
         }
 
+        // Installed devices come from Device/Trap inventory. Store a snapshot of
+        // the item name/unit so historical reports stay readable if the item is
+        // later renamed or archived.
+        $devices = [];
+        foreach ($data['devices'] ?? [] as $key => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $itemId = (int) ($row['inventory_item_id'] ?? $key);
+            $quantity = round((float) ($row['quantity'] ?? 0), 2);
+
+            if ($itemId <= 0 || $quantity <= 0) {
+                continue;
+            }
+
+            $item = InventoryItem::find($itemId);
+
+            if (! $item || $item->category !== InventoryCategory::DeviceTrap) {
+                throw ValidationException::withMessages([
+                    'devices' => 'Only Device/Trap items from inventory can be installed on an inspection.',
+                ]);
+            }
+
+            $devices[$item->id] = [
+                'inventory_item_id' => $item->id,
+                'item_name' => $item->item_name,
+                'unit' => $item->unit,
+                'quantity' => $quantity,
+                'remarks' => trim((string) ($row['remarks'] ?? '')) ?: null,
+            ];
+        }
+
         $status = $data['inspection_status'];
 
         return [
@@ -74,6 +109,7 @@ class InspectionService
             'rat_bait_remarks' => $data['rat_bait_remarks'] ?? null,
             'glue_trap_qty' => (int) ($data['glue_trap_qty'] ?? 0),
             'glue_trap_remarks' => $data['glue_trap_remarks'] ?? null,
+            'devices_json' => array_values($devices),
             'vermex_representative' => $data['vermex_representative'] ?? null,
             'client_representative' => $data['client_representative'] ?? null,
             'conditions_json' => $conditions,
@@ -84,6 +120,6 @@ class InspectionService
 
     private function time(?string $value): ?string
     {
-        return $value ? (strlen($value) === 5 ? $value . ':00' : $value) : null;
+        return $value ? (strlen($value) === 5 ? $value.':00' : $value) : null;
     }
 }

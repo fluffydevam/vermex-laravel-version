@@ -46,6 +46,16 @@
             </dl>
         </x-ui.card>
 
+        @php
+            $installedDevices = $inspection->devices_json ?? [];
+            $legacyDevices = collect([
+                ['label' => 'ILT', 'quantity' => $inspection->ilt_qty, 'remarks' => $inspection->ilt_remarks],
+                ['label' => 'Rat Cage', 'quantity' => $inspection->rat_cage_qty, 'remarks' => $inspection->rat_cage_remarks],
+                ['label' => 'Rat Bait Station', 'quantity' => $inspection->rat_bait_qty, 'remarks' => $inspection->rat_bait_remarks],
+                ['label' => 'Glue Trap', 'quantity' => $inspection->glue_trap_qty, 'remarks' => $inspection->glue_trap_remarks],
+            ])->filter(fn ($device) => (float) $device['quantity'] > 0)->values();
+        @endphp
+
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <x-ui.card :padded="false">
                 <div class="border-b border-border px-5 py-4"><h2 class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Devices installed</h2></div>
@@ -58,13 +68,29 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-border">
-                        @foreach (['ilt' => 'ILT', 'rat_cage' => 'Rat Cage', 'rat_bait' => 'Rat Bait Station', 'glue_trap' => 'Glue Trap'] as $key => $label)
+                        @if (! empty($installedDevices))
+                            @foreach ($installedDevices as $device)
+                                <tr>
+                                    <td class="px-4 py-3 text-xs font-medium text-ink">{{ $device['item_name'] ?? 'Device' }}</td>
+                                    <td class="px-4 py-3 text-right font-mono text-[11px] text-ink">
+                                        {{ number_format((float) ($device['quantity'] ?? 0), 2) }}{{ ! empty($device['unit']) ? ' ' . $device['unit'] : '' }}
+                                    </td>
+                                    <td class="px-4 py-3 text-xs text-ink-muted">{{ ($device['remarks'] ?? null) ?: '—' }}</td>
+                                </tr>
+                            @endforeach
+                        @elseif ($legacyDevices->isNotEmpty())
+                            @foreach ($legacyDevices as $device)
+                                <tr>
+                                    <td class="px-4 py-3 text-xs font-medium text-ink">{{ $device['label'] }}</td>
+                                    <td class="px-4 py-3 text-right font-mono text-[11px] text-ink">{{ $device['quantity'] }}</td>
+                                    <td class="px-4 py-3 text-xs text-ink-muted">{{ $device['remarks'] ?: '—' }}</td>
+                                </tr>
+                            @endforeach
+                        @else
                             <tr>
-                                <td class="px-4 py-3 text-xs font-medium text-ink">{{ $label }}</td>
-                                <td class="px-4 py-3 text-right font-mono text-[11px] text-ink">{{ $inspection->{$key . '_qty'} }}</td>
-                                <td class="px-4 py-3 text-xs text-ink-muted">{{ $inspection->{$key . '_remarks'} ?: '—' }}</td>
+                                <td colspan="3" class="px-4 py-3 text-xs text-ink-muted">No devices recorded.</td>
                             </tr>
-                        @endforeach
+                        @endif
                     </tbody>
                 </table>
             </x-ui.card>

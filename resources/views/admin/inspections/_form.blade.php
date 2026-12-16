@@ -25,6 +25,30 @@
     $selectedClientId = (string) old('client_id', $inspection->client_id ?? '');
     $selectedContractId = (string) old('contract_id', $inspection->contract_id ?? '');
     $technicianOptions = ['' => 'Unassigned'] + $technicians->mapWithKeys(fn ($tech) => [$tech->id => $tech->full_name])->all();
+
+    $deviceItems = $deviceItems ?? collect();
+    $selectedDevices = old('devices');
+
+    if (! is_array($selectedDevices)) {
+        $selectedDevices = [];
+
+        foreach (($inspection->devices_json ?? []) as $device) {
+            if (! is_array($device)) {
+                continue;
+            }
+
+            $deviceId = (string) ($device['inventory_item_id'] ?? '');
+
+            if ($deviceId === '') {
+                continue;
+            }
+
+            $selectedDevices[$deviceId] = [
+                'quantity' => $device['quantity'] ?? 0,
+                'remarks' => $device['remarks'] ?? '',
+            ];
+        }
+    }
 @endphp
 
 <div class="space-y-8">
@@ -122,36 +146,53 @@
     </div>
 
     <div>
-        <h2 class="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">Devices installed</h2>
-        <div class="overflow-hidden rounded-md border border-border">
-            <table class="w-full border-collapse text-left">
-                <thead>
-                    <tr class="border-b border-border bg-surface-muted">
-                        <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Device</th>
-                        <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Quantity</th>
-                        <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Remarks</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                    @foreach ([
-                        'ilt' => 'ILT',
-                        'rat_cage' => 'Rat Cage',
-                        'rat_bait' => 'Rat Bait Station',
-                        'glue_trap' => 'Glue Trap',
-                    ] as $key => $label)
-                        <tr>
-                            <td class="px-4 py-3 text-xs font-medium text-ink">{{ $label }}</td>
-                            <td class="px-4 py-3">
-                                <x-ui.input name="{{ $key }}_qty" type="number" min="0" :value="$inspection->{$key . '_qty'} ?? 0" />
-                            </td>
-                            <td class="px-4 py-3">
-                                <x-ui.input name="{{ $key }}_remarks" :value="$inspection->{$key . '_remarks'} ?? null" />
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+        <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Devices installed</h2>
+            <p class="text-[11px] text-ink-muted">Only Device/Trap inventory can be installed. Saving deducts stock automatically.</p>
         </div>
+
+        @if ($deviceItems->isEmpty())
+            <div class="rounded-sm border border-dashed border-border px-4 py-6 text-center text-xs text-ink-muted">
+                No Device/Trap inventory items yet. Add them under Inventory before recording installed devices.
+            </div>
+        @else
+            <div class="overflow-hidden rounded-md border border-border">
+                <table class="w-full border-collapse text-left">
+                    <thead>
+                        <tr class="border-b border-border bg-surface-muted">
+                            <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Device</th>
+                            <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Quantity</th>
+                            <th class="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                        @foreach ($deviceItems as $item)
+                            @php $savedDevice = $selectedDevices[$item->id] ?? []; @endphp
+                            <tr>
+                                <td class="px-4 py-3">
+                                    <p class="text-xs font-medium text-ink">{{ $item->item_name }}</p>
+                                    <p class="mt-0.5 font-mono text-[10px] text-ink-muted">
+                                        {{ number_format((float) $item->quantity_in_stock, 2) }} {{ $item->unit }} available
+                                    </p>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <x-ui.input name="devices[{{ $item->id }}][quantity]" type="number" min="0" step="1" :value="$savedDevice['quantity'] ?? 0" />
+                                </td>
+                                <td class="px-4 py-3">
+                                    <x-ui.input name="devices[{{ $item->id }}][remarks]" :value="$savedDevice['remarks'] ?? null" />
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        {{-- Keep the legacy fixed-device columns intact when editing old records. --}}
+        @foreach (['ilt', 'rat_cage', 'rat_bait', 'glue_trap'] as $legacyKey)
+            <input type="hidden" name="{{ $legacyKey }}_qty" value="{{ old($legacyKey . '_qty', $inspection->{$legacyKey . '_qty'} ?? 0) }}">
+            <input type="hidden" name="{{ $legacyKey }}_remarks" value="{{ old($legacyKey . '_remarks', $inspection->{$legacyKey . '_remarks'} ?? '') }}">
+        @endforeach
     </div>
 
     <div>

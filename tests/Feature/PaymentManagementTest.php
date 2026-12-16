@@ -35,7 +35,7 @@ class PaymentManagementTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Client',
             'phone_number' => '09000000000',
-            'email' => strtolower(str_replace(' ', '.', $name)) . '@vermex.test',
+            'email' => strtolower(str_replace(' ', '.', $name)).'@vermex.test',
             'street_address' => '123 Main St',
             'barangay' => 'Matina',
             'city' => 'Davao City',
@@ -79,6 +79,8 @@ class PaymentManagementTest extends TestCase
         $response->assertSee('Payments &amp; Billing', false);
         $response->assertSee('First Client');
         $response->assertSee('₱2,000.00');
+        $response->assertSee('Excel');
+        $response->assertSee('/admin/payments/export', false);
 
         $metrics = $response->viewData('metrics');
         $this->assertSame(2000.0, $metrics['collected']);
@@ -197,14 +199,57 @@ class PaymentManagementTest extends TestCase
         $this->assertSame(2000.0, $month->viewData('metrics')['collected']);
     }
 
-    public function test_operations_roles_cannot_access_payment_ledgers(): void
+    public function test_payment_export_is_excel_and_respects_active_filters(): void
+    {
+        $admin = $this->user(UserRole::Admin, 'admin');
+        $billing = $this->user(UserRole::BillingOfficer, 'billing');
+
+        $first = $this->contract($this->client('First Client'));
+        $second = $this->contract($this->client('Second Client'));
+
+        $this->payment($first, $admin, [
+            'amount_paid' => 1500,
+            'payment_method' => 'Cash',
+            'reference_number' => 'OR-FIRST',
+            'payment_date' => now(),
+        ]);
+
+        $this->payment($second, $admin, [
+            'amount_paid' => 2500,
+            'payment_method' => 'GCash',
+            'reference_number' => 'OR-SECOND',
+            'payment_date' => now()->subMonths(2),
+        ]);
+
+        foreach ([[$admin, '/admin/payments/export'], [$billing, '/billing/payments/export']] as [$user, $path]) {
+            $response = $this->actingAs($user)
+                ->get($path.'?'.http_build_query(['date_filter' => 'this-month']))
+                ->assertOk();
+
+            $response->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+            $content = $response->getContent();
+
+            $this->assertStringStartsWith('PK', $content);
+            $this->assertStringContainsString('First Client', $content);
+            $this->assertStringContainsString('OR-FIRST', $content);
+            $this->assertStringNotContainsString('Second Client', $content);
+            $this->assertStringNotContainsString('OR-SECOND', $content);
+        }
+    }
+
+    public function test_operations_roles_cannot_access_payment_ledgers_or_exports(): void
     {
         $technician = $this->user(UserRole::FieldTechnician, 'tech');
         $custodian = $this->user(UserRole::ChemicalCustodian, 'custodian');
 
         $this->actingAs($technician)->get('/admin/payments')->assertForbidden();
         $this->actingAs($technician)->get('/billing/payments')->assertForbidden();
+        $this->actingAs($technician)->get('/admin/payments/export')->assertForbidden();
+        $this->actingAs($technician)->get('/billing/payments/export')->assertForbidden();
         $this->actingAs($custodian)->get('/admin/payments')->assertForbidden();
         $this->actingAs($custodian)->get('/billing/payments')->assertForbidden();
+        $this->actingAs($custodian)->get('/admin/payments/export')->assertForbidden();
+        $this->actingAs($custodian)->get('/billing/payments/export')->assertForbidden();
     }
 }

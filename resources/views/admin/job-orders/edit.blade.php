@@ -10,7 +10,8 @@
                 Job #{{ str_pad((string) $job->id, 4, '0', STR_PAD_LEFT) }} · {{ $job->client_name }}
             </p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button variant="primary" type="button" onclick="downloadPdf('printable-job-order', 'vermex-job-order-{{ str_pad((string) $job->id, 4, '0', STR_PAD_LEFT) }}.pdf')">Download PDF</x-ui.button>
             <x-ui.button variant="ghost" :href="route('field.job-orders.show', $job)">View</x-ui.button>
             <x-ui.button variant="ghost" :href="route('admin.job-orders')">Back to dispatch</x-ui.button>
         </div>
@@ -37,4 +38,12 @@
             </form>
         </x-ui.card>
     </div>
+
+    <div aria-hidden="true" style="position: fixed; left: -10000px; top: 0; width: 794px;">
+        <div id="printable-job-order" class="theme-light">
+            @include('partials.job-order-pdf', ['job' => $job])
+        </div>
+    </div>
+
+    @include('partials.pdf')
 @endsection

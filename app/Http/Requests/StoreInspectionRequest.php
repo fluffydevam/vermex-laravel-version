@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\InspectionStatus;
+use App\Models\SiteInspection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,7 +11,7 @@ class StoreInspectionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('create', \App\Models\SiteInspection::class);
+        return $this->user()->can('create', SiteInspection::class);
     }
 
     public function rules(): array
@@ -43,6 +44,10 @@ class StoreInspectionRequest extends FormRequest
             'rat_bait_remarks' => 'nullable|string|max:255',
             'glue_trap_qty' => 'nullable|integer|min:0',
             'glue_trap_remarks' => 'nullable|string|max:255',
+            'devices' => 'nullable|array',
+            'devices.*.inventory_item_id' => 'nullable|integer|min:1',
+            'devices.*.quantity' => 'nullable|numeric|min:0',
+            'devices.*.remarks' => 'nullable|string|max:255',
             'conditions' => 'nullable|array',
             'conditions.*.status' => 'nullable|in:,yes',
             'conditions.*.area' => 'nullable|string|max:255',

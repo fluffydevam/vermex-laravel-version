@@ -3,19 +3,25 @@
 namespace App\Http\Controllers\Field;
 
 use App\Enums\InspectionStatus;
+use App\Enums\InventoryCategory;
 use App\Enums\UserRole;
+use App\Exceptions\InsufficientStockException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateInspectionRequest;
+use App\Models\InventoryItem;
 use App\Models\SiteInspection;
 use App\Services\InspectionService;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class InspectionController extends Controller
 {
-    public function __construct(private readonly InspectionService $inspections)
-    {
-    }
+    public function __construct(
+        private readonly InspectionService $inspections,
+        private readonly InventoryService $inventory,
+    ) {}
 
     public function index(Request $request)
     {
@@ -58,6 +64,10 @@ class InspectionController extends Controller
         return view('field.inspections.show', [
             'inspection' => $inspection,
             'conditionLabels' => SiteInspection::CONDITION_LABELS,
+            'deviceItems' => InventoryItem::query()
+                ->where('category', InventoryCategory::DeviceTrap->value)
+                ->orderBy('item_name')
+                ->get(),
         ]);
     }
 
@@ -74,7 +84,23 @@ class InspectionController extends Controller
             $data['technician_id'] = $inspection->technician_id;
         }
 
-        $inspection->update($this->inspections->normalise($data));
+        $data = $this->inspections->normalise($data);
+        $previousDevices = $inspection->devices_json ?? [];
+
+        try {
+            DB::transaction(function () use ($inspection, $data, $previousDevices, $request) {
+                $inspection->update($data);
+
+                $this->inventory->syncInspectionDevices(
+                    $inspection,
+                    $previousDevices,
+                    $data['devices_json'] ?? [],
+                    $request->user(),
+                );
+            });
+        } catch (InsufficientStockException $e) {
+            return back()->withErrors(['devices' => $e->getMessage()])->withInput();
+        }
 
         return back()->with('success', 'Inspection report saved.');
     }

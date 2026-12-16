@@ -13,7 +13,6 @@
             <p class="mt-1 text-xs text-ink-muted">{{ $showOperations ? 'Financial, service, and field productivity performance.' : 'Collections, portfolio, and outstanding balances.' }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <x-ui.button variant="ghost" type="button" onclick="window.print()">Print</x-ui.button>
             <x-ui.button variant="primary" type="button" onclick="downloadPdf('printable-report', 'vermex-report-{{ $financial['from']->format('Y-m-d') }}-{{ $financial['to']->format('Y-m-d') }}.pdf')">Download PDF</x-ui.button>
         </div>
     </div>

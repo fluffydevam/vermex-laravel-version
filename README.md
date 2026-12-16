@@ -33,7 +33,7 @@ the application that runs in production.
 | Backend | PHP 8.2+, Laravel 12 |
 | Database | MySQL 8 / MariaDB (production may use TiDB Cloud) |
 | Frontend | Blade, Tailwind CSS 4, Alpine.js, Lucide icons |
-| PDF | Client-side print and vendored `html2pdf.js` |
+| PDF | Client-side `html2canvas-pro` + `jsPDF` (vendored, with print fallback) |
 | Auth | Laravel session auth with role-based access control |
 | Tests | PHPUnit |
 
@@ -63,17 +63,19 @@ and route middleware. Passwords are hashed with **bcrypt**.
   contract actually expires. Contract editing is available from the Contracts tab
   and the client detail page.
 - **Dispatch** — schedule job orders, assign technicians, track route status,
-  capture time in/out, log materials (with automatic stock deduction), and record
-  area findings with action taken.
-- **Inspections** — admin and field inspection forms with device counts, site
-  conditions, findings, and print/PDF output. The contract dropdown is filtered
-  to the selected client's contracts.
+  capture time in/out, log materials (with automatic stock deduction), record
+  area findings with action taken, and download a printable job order PDF.
+- **Inspections** — admin and field inspection forms with inventory-backed
+  devices, site conditions, findings, and PDF output. Installed devices come
+  from inventory items in the **Device/Trap** category and saving deducts stock.
+  The contract dropdown is filtered to the selected client's contracts.
 - **Payments** — record collections against contracts; balances are computed from
-  payments. Overpayments and payments to archived contracts are rejected.
+  payments. Overpayments and payments to archived contracts are rejected. The
+  ledger can be downloaded as Excel using the active filters.
 - **Inventory** — item master, opening stock, exact-count and quantity
   adjustments, and an audit trail of every stock movement.
-- **Reports** — financial and operational metrics with period filters and
-  print/PDF export.
+- **Reports** — financial and operational metrics with period filters and a
+  one-click PDF download.
 - **Users** — create accounts, change roles, disable accounts, and reset
   passwords. Admins cannot disable themselves or remove the last active admin.
 - **UI** — responsive sidebar, class-based dark mode with persisted preference,
@@ -161,13 +163,19 @@ shown.
 - Each job records a snapshot of the client name and service address.
 - On the field job page, technicians can update status, log materials, and record
   area findings.
+- Use **Download PDF** on the job page (or the admin edit page) for a printable
+  job order with visit details, materials, and area findings.
 
 #### Inspections
 
 - **Create inspection** — choose the client, contract (only that client's
   contracts are offered), technician, status, and visit details.
-- Enter installed-device quantities, site conditions, and findings/actions.
-- Open an inspection to view it or print/save as PDF.
+- Installed devices are selected from inventory items in the **Device/Trap**
+  category. Enter a quantity and optional remarks; saving deducts the quantity
+  from stock and records an **Inspection Deduction** movement. Editing the
+  quantities reconciles stock (removing devices restocks them).
+- Record site conditions and findings/actions.
+- Open an inspection to view it or download a PDF.
 - Admin can edit any inspection.
 
 #### Payments
@@ -175,7 +183,8 @@ shown.
 - View the payment ledger with computed balances.
 - **Record payment** — choose the contract, amount, type, method, reference, and
   date. Overpayment and payments against archived contracts are rejected.
-- Filter by search, date range, and payment method.
+- Filter by search, date range, payment method, and type.
+- Use **Excel** to download every payment matching the active filters.
 
 #### Inventory
 
@@ -191,7 +200,7 @@ shown.
   active contracts, payment-method breakdown, and contract status breakdown.
 - **Operations** — job, inspection, service-type, and technician metrics.
 - Use the period filter (this month, last month, year to date, custom) and
-  print/download the report as PDF.
+  download the report as PDF.
 
 #### Users
 
@@ -205,19 +214,20 @@ shown.
 ### 4. Billing Officer manual
 
 - **Payments** — view the ledger and record payments. Balances update
-  immediately.
+  immediately. Use **Excel** to download the filtered ledger.
 - **Client Accounts** — read-only tabs for clients, contracts, and archived
   clients, with a read-only client detail page. There are no add/edit/archive
   buttons.
-- **Financial Reports** — financial metrics and PDF/print export. Operations
-  metrics are not available to this role.
+- **Financial Reports** — financial metrics and one-click PDF download.
+  Operations metrics are not available to this role.
 
 ### 5. Field Technician manual
 
 - **Dashboard** — today's jobs, open jobs, completed-this-month count, and delayed
   jobs.
 - **Job Orders** — only jobs assigned to you are listed.
-  - Open a job to see visit details, materials used, and area findings.
+  - Open a job to see visit details, materials used, and area findings, then use
+    **Download PDF** for a printable job order.
   - **Update status** — Scheduled, En route, On site, Completed, or Delayed.
     Time in is stamped when the job starts; time out when it is completed.
   - **Log material usage** — available after the job leaves Scheduled. Stock is
@@ -225,7 +235,8 @@ shown.
   - **Area findings** — add rows with the area treated and the action taken, then
     save. Findings can be recorded at any status, including Completed.
 - **Inspections** — only your own inspections are listed. Open one to update
-  conditions, devices, findings, and completion details.
+  conditions, devices, findings, and completion details. Device quantities are
+  drawn from Device/Trap inventory and deduct stock when saved.
 
 ### 6. Chemical Custodian manual
 

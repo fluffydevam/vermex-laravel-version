@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Models\Client;
 use App\Models\Contract;
+use App\Models\InventoryItem;
+use App\Models\InventoryLog;
 use App\Models\SiteInspection;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,6 +61,160 @@ class InspectionManagementTest extends TestCase
             'conditions_json' => [],
             'findings_json' => [],
         ], $overrides));
+    }
+
+    private function device(array $overrides = []): InventoryItem
+    {
+        return InventoryItem::create(array_merge([
+            'item_name' => 'Rodent Bait Station',
+            'category' => 'Device/Trap',
+            'quantity_in_stock' => 10,
+            'unit' => 'pcs',
+            'min_threshold' => 2,
+            'unit_cost' => 150,
+        ], $overrides));
+    }
+
+    public function test_inspection_form_lists_only_device_trap_inventory(): void
+    {
+        $admin = $this->user(UserRole::Admin, 'admin');
+        $device = $this->device();
+
+        InventoryItem::create([
+            'item_name' => 'Baygon Chemical',
+            'category' => 'Chemical',
+            'quantity_in_stock' => 20,
+            'unit' => 'Liters',
+            'min_threshold' => 5,
+            'unit_cost' => 100,
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/admin/inspections/create')
+            ->assertOk()
+            ->assertSee('Rodent Bait Station')
+            ->assertSee('name="devices['.$device->id.'][quantity]"', false)
+            ->assertDontSee('Baygon Chemical');
+    }
+
+    public function test_admin_device_installation_deducts_stock_and_logs_movement(): void
+    {
+        $admin = $this->user(UserRole::Admin, 'admin');
+        $technician = $this->user(UserRole::FieldTechnician, 'tech');
+        $client = $this->client();
+        $device = $this->device(['quantity_in_stock' => 10]);
+
+        $this->actingAs($admin)
+            ->post('/admin/inspections', [
+                'client_id' => $client->id,
+                'technician_id' => $technician->id,
+                'inspection_status' => 'Inspection Complete',
+                'inspection_date' => now()->toDateString(),
+                'devices' => [
+                    $device->id => ['quantity' => 3, 'remarks' => 'Kitchen'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $inspection = SiteInspection::firstOrFail();
+
+        $this->assertSame($device->id, $inspection->devices_json[0]['inventory_item_id']);
+        $this->assertSame('Rodent Bait Station', $inspection->devices_json[0]['item_name']);
+        $this->assertSame(3.0, (float) $inspection->devices_json[0]['quantity']);
+        $this->assertSame('7.00', $device->fresh()->quantity_in_stock);
+
+        $this->assertDatabaseHas('inventory_logs', [
+            'inventory_item_id' => $device->id,
+            'site_inspection_id' => $inspection->id,
+            'performed_by' => $admin->id,
+            'action_type' => 'Inspection Deduction',
+            'quantity_changed' => -3,
+        ]);
+    }
+
+    public function test_device_installation_rejects_insufficient_stock(): void
+    {
+        $admin = $this->user(UserRole::Admin, 'admin');
+        $client = $this->client();
+        $device = $this->device(['quantity_in_stock' => 2]);
+
+        $this->actingAs($admin)
+            ->post('/admin/inspections', [
+                'client_id' => $client->id,
+                'inspection_status' => 'Inspection Complete',
+                'devices' => [
+                    $device->id => ['quantity' => 5],
+                ],
+            ])
+            ->assertSessionHasErrors('devices');
+
+        $this->assertSame(0, SiteInspection::count());
+        $this->assertSame('2.00', $device->fresh()->quantity_in_stock);
+        $this->assertSame(0, InventoryLog::count());
+    }
+
+    public function test_editing_devices_reconciles_stock(): void
+    {
+        $admin = $this->user(UserRole::Admin, 'admin');
+        $technician = $this->user(UserRole::FieldTechnician, 'tech');
+        $device = $this->device(['quantity_in_stock' => 6]);
+
+        $inspection = $this->inspection($technician, [
+            'devices_json' => [[
+                'inventory_item_id' => $device->id,
+                'item_name' => $device->item_name,
+                'unit' => $device->unit,
+                'quantity' => 4,
+                'remarks' => null,
+            ]],
+        ]);
+
+        $this->actingAs($admin)
+            ->put("/admin/inspections/{$inspection->id}", [
+                'client_id' => $inspection->client_id,
+                'inspection_status' => 'Inspection Complete',
+                'devices' => [
+                    $device->id => ['quantity' => 1, 'remarks' => 'Wall unit'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('9.00', $device->fresh()->quantity_in_stock);
+        $this->assertSame(1.0, (float) $inspection->fresh()->devices_json[0]['quantity']);
+
+        $this->assertDatabaseHas('inventory_logs', [
+            'inventory_item_id' => $device->id,
+            'site_inspection_id' => $inspection->id,
+            'action_type' => 'Inspection Restock',
+            'quantity_changed' => 3,
+        ]);
+    }
+
+    public function test_field_technician_device_update_deducts_stock(): void
+    {
+        $technician = $this->user(UserRole::FieldTechnician, 'tech');
+        $device = $this->device(['quantity_in_stock' => 5]);
+        $inspection = $this->inspection($technician);
+
+        $this->actingAs($technician)
+            ->put("/field/inspections/{$inspection->id}", [
+                'client_id' => $inspection->client_id,
+                'inspection_status' => 'Inspection Complete',
+                'devices' => [
+                    $device->id => ['quantity' => 2, 'remarks' => 'Perimeter'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('3.00', $device->fresh()->quantity_in_stock);
+
+        $this->assertDatabaseHas('inventory_logs', [
+            'inventory_item_id' => $device->id,
+            'site_inspection_id' => $inspection->id,
+            'performed_by' => $technician->id,
+            'action_type' => 'Inspection Deduction',
+            'quantity_changed' => -2,
+        ]);
     }
 
     public function test_admin_can_create_inspection_with_conditions_and_findings(): void
